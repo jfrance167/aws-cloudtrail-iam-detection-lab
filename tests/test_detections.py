@@ -69,6 +69,11 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(count_sandbox_denials(events[::-1], role), (3, True))
         self.assertEqual(count_sandbox_denials(events, role, threshold=4), (3, False))
 
+    def test_no_period_can_qualify_with_an_invalid_threshold(self) -> None:
+        for threshold in (0, -1, True):
+            with self.subTest(threshold=threshold), self.assertRaises(ValueError):
+                count_sandbox_denials([], "aws-detection-lab-sandbox", threshold)
+
     def test_matching_denials_require_unambiguous_event_time(self) -> None:
         events = load_json(FIXTURE_DIRECTORY / "access-denied-sequence.json")
         for stamp in (None, "bad", "2026-01-15T14:01:00"):

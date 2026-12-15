@@ -61,6 +61,8 @@ def count_sandbox_denials(
     Use the fixture's event time as an offline proxy for metric time. Periods
     include their start and exclude their end, independent of input order.
     """
+    if type(threshold) is not int or threshold < 1:
+        raise ValueError("threshold must be a positive integer")
     periods: Counter[datetime] = Counter()
     for event in events:
         error_code = str(event.get("errorCode", ""))
