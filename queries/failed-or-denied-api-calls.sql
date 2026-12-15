@@ -8,10 +8,7 @@ SELECT
   errormessage
 FROM "<ATHENA_DATABASE>"."<CLOUDTRAIL_TABLE>"
 WHERE year = '<YYYY>' AND month = '<MM>' AND day = '<DD>'
-  AND (
-    errorcode LIKE '%AccessDenied%'
-    OR errorcode = 'UnauthorizedOperation'
-    OR errorcode IS NOT NULL
-  )
+  -- Include all reported API errors, including denied calls.
+  AND errorcode IS NOT NULL
 ORDER BY from_iso8601_timestamp(eventtime);
 

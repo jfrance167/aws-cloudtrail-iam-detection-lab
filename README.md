@@ -97,6 +97,8 @@ this standalone repository.
 
 ## Local validation
 
+For AWS-CT-005, the evaluator returns a total for the whole input and tests the threshold within each UTC five-minute period. An event at 14:05 starts the next period. This offline model uses the fixture event timestamp and does not simulate delivery delays or validate live metric timestamps.
+
 The Python tests use only the standard library:
 
 ```powershell
