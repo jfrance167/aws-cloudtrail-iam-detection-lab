@@ -60,6 +60,27 @@ class DetectionTests(unittest.TestCase):
         self.assertEqual(other_count, 0)
         self.assertFalse(other_triggered)
 
+    def test_denials_respect_period_boundaries_and_offsets(self) -> None:
+        events = load_json(FIXTURE_DIRECTORY / "access-denied-sequence.json")
+        role = "aws-detection-lab-sandbox"
+        events[2]["eventTime"] = "2026-01-15T14:05:00Z"
+        self.assertEqual(count_sandbox_denials(events[::-1], role), (3, False))
+        events[2]["eventTime"] = "2026-01-15T09:04:59.999-05:00"
+        self.assertEqual(count_sandbox_denials(events[::-1], role), (3, True))
+        self.assertEqual(count_sandbox_denials(events, role, threshold=4), (3, False))
+
+    def test_no_period_can_qualify_with_an_invalid_threshold(self) -> None:
+        for threshold in (0, -1, True):
+            with self.subTest(threshold=threshold), self.assertRaises(ValueError):
+                count_sandbox_denials([], "aws-detection-lab-sandbox", threshold)
+
+    def test_matching_denials_require_unambiguous_event_time(self) -> None:
+        events = load_json(FIXTURE_DIRECTORY / "access-denied-sequence.json")
+        for stamp in (None, "bad", "2026-01-15T14:01:00"):
+            events[0]["eventTime"] = stamp
+            with self.assertRaises(ValueError):
+                count_sandbox_denials(events, "aws-detection-lab-sandbox")
+
     def test_fixture_json_is_valid(self) -> None:
         for path in FIXTURE_DIRECTORY.glob("*.json"):
             with self.subTest(path=path.name):

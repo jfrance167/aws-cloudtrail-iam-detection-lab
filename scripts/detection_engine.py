@@ -7,6 +7,8 @@ EventBridge patterns. It does not claim to emulate the AWS service.
 from __future__ import annotations
 
 import json
+from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -54,8 +56,14 @@ def evaluate_eventbridge_fixture(pattern_name: str, fixture_name: str) -> bool:
 def count_sandbox_denials(
     events: list[dict[str, Any]], role_name: str, threshold: int = 3
 ) -> tuple[int, bool]:
-    """Count denied events scoped to the exact session-issuer role name."""
-    count = 0
+    """Return total matching denials and whether any UTC five-minute period qualifies.
+
+    Use the fixture's event time as an offline proxy for metric time. Periods
+    include their start and exclude their end, independent of input order.
+    """
+    if type(threshold) is not int or threshold < 1:
+        raise ValueError("threshold must be a positive integer")
+    periods: Counter[datetime] = Counter()
     for event in events:
         error_code = str(event.get("errorCode", ""))
         issuer = (
@@ -67,8 +75,16 @@ def count_sandbox_denials(
         if issuer == role_name and (
             "AccessDenied" in error_code or error_code == "UnauthorizedOperation"
         ):
-            count += 1
-    return count, count >= threshold
+            stamp = event.get("eventTime")
+            if not isinstance(stamp, str):
+                raise ValueError("matching denial needs eventTime")
+            instant = datetime.fromisoformat(stamp.removesuffix("Z") + ("+00:00" if stamp.endswith("Z") else ""))
+            if instant.tzinfo is None:
+                raise ValueError("eventTime needs a timezone")
+            utc = instant.astimezone(timezone.utc)
+            bucket = utc.replace(minute=utc.minute - utc.minute % 5, second=0, microsecond=0)
+            periods[bucket] += 1
+    return sum(periods.values()), max(periods.values(), default=0) >= threshold
 
 
 def expected_fixture_results() -> dict[str, bool]:
